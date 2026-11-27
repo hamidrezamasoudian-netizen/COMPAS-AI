@@ -1,24 +1,28 @@
 import time
 from selenium import webdriver
-from selenium.webdriver.common.by import By
+from selenium.webdriver.chrome.service import Service
 
-# این نسخه با مرورگر Chrome یا Edge قدیمی ویندوز 7 سازگارتر است
 def login_darupakhsh():
-    print("در حال اجرای نسخه سازگار با ویندوز 7...")
+    print("Starting Windows 7 compatible version...")
     try:
-        # استفاده از کروم (باید کروم نصب باشد)
-        driver = webdriver.Chrome() 
+        service_obj = Service("chromedriver.exe")
+        driver = webdriver.Chrome(service=service_obj)
+        
+        print("Opening DaruPakhsh site...")
         driver.get("https://smartorder.ondpline.com/user/login")
         
-        print("سایت باز شد. لطفا نام کاربری و رمز را وارد کنید.")
-        print("من منتظر می‌مانم تا شما وارد شوید و کپچا را بزنید...")
+        print("\n" + "="*40)
+        print("ACTION REQUIRED:")
+        print("1. Please login manually in the Chrome window.")
+        print("2. After you are logged in, DO NOT close Chrome.")
+        print("3. Come back to this Black Window (CMD) and press ENTER to finish.")
+        print("="*40)
         
-        # منتظر می‌مانیم تا شما دستی وارد شوید (چون ویندوز 7 در اتوماسیون کامل کمی حساس است)
-        time.sleep(60) 
+        input("Press Enter here ONLY when you want to close the browser...")
         
     except Exception as e:
-        print(f"خطا: {e}")
-        print("احتمالا نیاز به نصب webdriver متناسب با نسخه مرورگرتان دارید.")
+        print(f"Error: {e}")
+        input("Press Enter to exit...")
 
 if __name__ == "__main__":
     login_darupakhsh()
