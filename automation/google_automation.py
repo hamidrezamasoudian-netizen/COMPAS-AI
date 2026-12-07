@@ -1,19 +1,25 @@
+# -*- coding: utf-8 -*-
 """
 COMPAS-AI - ماژول اتوماسیون گوگل درایو و جیمیل (Selenium + Chrome Profile)
 توسعه داده شده برای دکتر حمیدرضا مسعودیان
-سازگار با تمام نسخه‌های Selenium (نسخه 3 و نسخه 4+) و ویندوز 7
+سازگار با تمامی نسخه‌های Selenium و سیستم‌عامل‌های ویندوز ۷/۸/۱۰/۱۱
 """
 
 import os
 import time
 import sys
 
-# تنظیم کدپیج محیط ویندوز برای نمایش درست متن‌های فارسی در CMD
+# ۱. تنظیم هوشمند کدپیج و UTF-8 برای محیط CMD ویندوز
 if sys.platform == 'win32':
     try:
         os.system('chcp 65001 >nul 2>&1')
+    except Exception:
+        pass
+    try:
         if hasattr(sys.stdout, 'reconfigure'):
-            sys.stdout.reconfigure(encoding='utf-8')
+            sys.stdout.reconfigure(encoding='utf-8', errors='replace')
+        if hasattr(sys.stdin, 'reconfigure'):
+            sys.stdin.reconfigure(encoding='utf-8', errors='replace')
     except Exception:
         pass
 
@@ -36,19 +42,31 @@ def get_chrome_driver(profile_dir="chrome_profile"):
     chromedriver_path = os.path.join(script_dir, "chromedriver.exe")
     
     driver = None
+    
+    # ۲. راه‌اندازی ایمن و چند لایه برای جلوگیری از خطای executable_path یا نسخه Selenium
     if os.path.exists(chromedriver_path):
-        # بررسی سازگاری با Selenium 4 و Selenium 3
+        # روش اول: Selenium 4+ با Service
         try:
             from selenium.webdriver.chrome.service import Service
             service = Service(executable_path=chromedriver_path)
             driver = webdriver.Chrome(service=service, options=options)
         except Exception:
+            driver = None
+            
+        # روش دوم: Selenium 3 با executable_path
+        if driver is None:
             try:
                 driver = webdriver.Chrome(executable_path=chromedriver_path, options=options)
             except Exception:
-                driver = webdriver.Chrome(options=options)
-    else:
-        driver = webdriver.Chrome(options=options)
+                driver = None
+                
+    # روش سوم: استفاده از درایور پیش‌فرض سیستم (در صورت نبود فایل یا عدم تطابق نسخه)
+    if driver is None:
+        try:
+            driver = webdriver.Chrome(options=options)
+        except Exception as e:
+            print(f"[ERROR] خطا در اجرای مرورگر کروم: {e}")
+            sys.exit(1)
         
     try:
         driver.execute_script("Object.defineProperty(navigator, 'webdriver', {get: () => undefined})")
@@ -64,8 +82,10 @@ def open_google_drive(wait_login=True):
     if wait_login:
         print("[COMPAS-AI] Please log in in browser if needed. Press Enter to continue...")
         print("[COMPAS-AI] در صورت نیاز در مرورگر لاگین کنید. برای ادامه کلید Enter را بزنید...")
-        try: input()
-        except KeyboardInterrupt: pass
+        try:
+            input()
+        except Exception:
+            pass
     return driver
 
 def open_gmail(wait_login=True):
@@ -75,18 +95,30 @@ def open_gmail(wait_login=True):
     if wait_login:
         print("[COMPAS-AI] Please log in in browser if needed. Press Enter to continue...")
         print("[COMPAS-AI] در صورت نیاز در مرورگر لاگین کنید. برای ادامه کلید Enter را بزنید...")
-        try: input()
-        except KeyboardInterrupt: pass
+        try:
+            input()
+        except Exception:
+            pass
     return driver
 
-if __name__ == "__main__":
-    print("=== COMPAS-AI Google Automation ===")
+def main():
+    print("========================================")
+    print("=== COMPAS-AI Google Automation App ===")
+    print("========================================")
     print("1. Open Google Drive / باز کردن گوگل درایو")
     print("2. Open Gmail / باز کردن جیمیل")
+    print("----------------------------------------")
+    
+    choice = ""
     try:
-        choice = input("Select (1 or 2): ").strip()
+        choice = input("Select option (1 or 2): ").strip()
     except Exception:
         choice = "1"
         
-    if choice == "1": open_google_drive()
-    elif choice == "2": open_gmail()
+    if choice == "2":
+        open_gmail()
+    else:
+        open_google_drive()
+
+if __name__ == "__main__":
+    main()
