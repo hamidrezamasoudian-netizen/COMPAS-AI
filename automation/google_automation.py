@@ -2,24 +2,16 @@
 """
 COMPAS-AI - ماژول اتوماسیون گوگل درایو و جیمیل (Selenium + Chrome Profile)
 توسعه داده شده برای دکتر حمیدرضا مسعودیان
-سازگار با تمامی نسخه‌های Selenium و سیستم‌عامل‌های ویندوز ۷/۸/۱۰/۱۱
 """
 
 import os
 import time
 import sys
 
-# ۱. تنظیم هوشمند کدپیج و UTF-8 برای محیط CMD ویندوز
+# تنظیم کدپیج و جلوگیری از خطای کدگذاری CMD ویندوز
 if sys.platform == 'win32':
     try:
         os.system('chcp 65001 >nul 2>&1')
-    except Exception:
-        pass
-    try:
-        if hasattr(sys.stdout, 'reconfigure'):
-            sys.stdout.reconfigure(encoding='utf-8', errors='replace')
-        if hasattr(sys.stdin, 'reconfigure'):
-            sys.stdin.reconfigure(encoding='utf-8', errors='replace')
     except Exception:
         pass
 
@@ -40,12 +32,9 @@ def get_chrome_driver(profile_dir="chrome_profile"):
     options.add_argument("--disable-dev-shm-usage")
     
     chromedriver_path = os.path.join(script_dir, "chromedriver.exe")
-    
     driver = None
     
-    # ۲. راه‌اندازی ایمن و چند لایه برای جلوگیری از خطای executable_path یا نسخه Selenium
     if os.path.exists(chromedriver_path):
-        # روش اول: Selenium 4+ با Service
         try:
             from selenium.webdriver.chrome.service import Service
             service = Service(executable_path=chromedriver_path)
@@ -53,19 +42,17 @@ def get_chrome_driver(profile_dir="chrome_profile"):
         except Exception:
             driver = None
             
-        # روش دوم: Selenium 3 با executable_path
         if driver is None:
             try:
                 driver = webdriver.Chrome(executable_path=chromedriver_path, options=options)
             except Exception:
                 driver = None
                 
-    # روش سوم: استفاده از درایور پیش‌فرض سیستم (در صورت نبود فایل یا عدم تطابق نسخه)
     if driver is None:
         try:
             driver = webdriver.Chrome(options=options)
         except Exception as e:
-            print(f"[ERROR] خطا در اجرای مرورگر کروم: {e}")
+            print(f"[ERROR] Chrome Driver failed: {e}")
             sys.exit(1)
         
     try:
@@ -76,12 +63,11 @@ def get_chrome_driver(profile_dir="chrome_profile"):
     return driver
 
 def open_google_drive(wait_login=True):
-    print("[COMPAS-AI] Opening Google Drive / در حال باز کردن گوگل درایو...")
+    print("[COMPAS-AI] Opening Google Drive...")
     driver = get_chrome_driver()
     driver.get("https://drive.google.com")
     if wait_login:
-        print("[COMPAS-AI] Please log in in browser if needed. Press Enter to continue...")
-        print("[COMPAS-AI] در صورت نیاز در مرورگر لاگین کنید. برای ادامه کلید Enter را بزنید...")
+        print("[COMPAS-AI] Log in if needed in browser. Press Enter to continue...")
         try:
             input()
         except Exception:
@@ -89,12 +75,11 @@ def open_google_drive(wait_login=True):
     return driver
 
 def open_gmail(wait_login=True):
-    print("[COMPAS-AI] Opening Gmail / در حال باز کردن جیمیل...")
+    print("[COMPAS-AI] Opening Gmail...")
     driver = get_chrome_driver()
     driver.get("https://mail.google.com")
     if wait_login:
-        print("[COMPAS-AI] Please log in in browser if needed. Press Enter to continue...")
-        print("[COMPAS-AI] در صورت نیاز در مرورگر لاگین کنید. برای ادامه کلید Enter را بزنید...")
+        print("[COMPAS-AI] Log in if needed in browser. Press Enter to continue...")
         try:
             input()
         except Exception:
@@ -105,8 +90,8 @@ def main():
     print("========================================")
     print("=== COMPAS-AI Google Automation App ===")
     print("========================================")
-    print("1. Open Google Drive / باز کردن گوگل درایو")
-    print("2. Open Gmail / باز کردن جیمیل")
+    print("1. Open Google Drive")
+    print("2. Open Gmail")
     print("----------------------------------------")
     
     choice = ""
