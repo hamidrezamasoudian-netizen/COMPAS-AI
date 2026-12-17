@@ -1,0 +1,12 @@
+# پوشه‌های ساخته‌شده در زمان اجرا
+__pycache__/
+*.pyc
+automation/logs/
+
+# اطلاعات محرمانه
+.env
+automation/.env
+
+# درایور مرورگر (باید جدا نصب شود و با نسخه کروم یکی باشد)
+chromedriver.exe
+automation/chromedriver.exe
