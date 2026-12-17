@@ -1,0 +1,180 @@
+<!doctype html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>COMPAS-AI | پنل اجرا</title>
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: Tahoma, Arial, sans-serif; background: #f2f4f7; color: #1f2937; }
+  header { background: #1e3a8a; color: #fff; padding: 16px 24px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px; }
+  header h1 { margin: 0; font-size: 20px; }
+  .status { font-size: 13px; background: rgba(255,255,255,.15); padding: 6px 12px; border-radius: 20px; }
+  main { max-width: 980px; margin: 20px auto; padding: 0 16px; display: grid; gap: 16px; }
+  .card { background: #fff; border-radius: 12px; padding: 16px 20px; box-shadow: 0 1px 3px rgba(0,0,0,.08); }
+  .card h2 { margin: 0 0 12px; font-size: 16px; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 12px; }
+  .script { border: 1px solid #e5e7eb; border-radius: 10px; padding: 12px; display: flex; flex-direction: column; gap: 8px; }
+  .script .name { font-weight: bold; }
+  .script .desc { font-size: 12px; color: #6b7280; flex: 1; }
+  button { font-family: inherit; border: 0; border-radius: 8px; padding: 8px 14px; cursor: pointer; font-size: 13px; }
+  button:disabled { opacity: .5; cursor: not-allowed; }
+  .btn-run { background: #2563eb; color: #fff; }
+  .btn-stop { background: #dc2626; color: #fff; }
+  .btn-ghost { background: #e5e7eb; color: #111827; }
+  .row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+  .env-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 10px; }
+  label { font-size: 12px; color: #374151; display: block; margin-bottom: 4px; }
+  input[type=text], input[type=password] { width: 100%; padding: 8px; border: 1px solid #d1d5db; border-radius: 8px; font-family: inherit; }
+  #output { background: #0b1220; color: #d1e7ff; font-family: Consolas, monospace; font-size: 12px; direction: ltr; text-align: left; border-radius: 10px; padding: 12px; height: 260px; overflow: auto; white-space: pre-wrap; word-break: break-word; margin: 0; }
+  .hint { font-size: 12px; color: #6b7280; }
+</style>
+</head>
+<body>
+<header>
+  <h1>COMPAS-AI | پنل اجرای اسکریپت‌ها</h1>
+  <div class="status" id="status">آماده</div>
+</header>
+<main>
+  <section class="card">
+    <h2>۱. نصب پیش‌نیازها (بار اول)</h2>
+    <p class="hint">این دکمه کتابخانه‌های پایتون و مرورگر Playwright را نصب می‌کند. به اینترنت نیاز دارد.</p>
+    <button class="btn-ghost" id="btnInstall" onclick="installDeps()">نصب / بررسی پیش‌نیازها</button>
+  </section>
+
+  <section class="card">
+    <h2>۲. اطلاعات ورود</h2>
+    <p class="hint">این مقدارها فقط در فایل <code>automation/.env</code> روی همین کامپیوتر ذخیره می‌شوند و در گیت ثبت نمی‌شوند.</p>
+    <div class="env-grid">
+      <div><label>RAZI_USER (کاربری رازی)</label><input type="text" id="RAZI_USER"></div>
+      <div><label>RAZI_PASS (رمز رازی)</label><input type="password" id="RAZI_PASS"></div>
+      <div><label>DARUPAKHSH_USER (کاربری داروپخش)</label><input type="text" id="DARUPAKHSH_USER"></div>
+      <div><label>DARUPAKHSH_PASS (رمز داروپخش)</label><input type="password" id="DARUPAKHSH_PASS"></div>
+    </div>
+    <div class="row" style="margin-top:12px">
+      <button class="btn-run" onclick="saveEnv()">ذخیره اطلاعات ورود</button>
+      <span class="hint" id="envMsg"></span>
+    </div>
+  </section>
+
+  <section class="card">
+    <h2>۳. اجرای اسکریپت‌ها</h2>
+    <div class="grid" id="scripts"></div>
+  </section>
+
+  <section class="card">
+    <h2>۴. خروجی و ورودی</h2>
+    <div class="row" style="margin-bottom:10px">
+      <input type="text" id="inputBox" placeholder="اگر برنامه منتظر Enter یا پاسخ است، اینجا بنویسید..." style="flex:1; min-width:200px">
+      <button class="btn-ghost" onclick="sendEnter()">ارسال Enter</button>
+      <button class="btn-ghost" onclick="sendText()">ارسال متن</button>
+      <button class="btn-stop" onclick="stopScript()">توقف برنامه</button>
+    </div>
+    <pre id="output"></pre>
+    <p class="hint">برای اسکریپت‌های مرورگر، پنجره Chrome/Chromium جداگانه باز می‌شود. بعد از ورود دستی، از اینجا Enter بفرستید.</p>
+  </section>
+</main>
+
+<script>
+const ENV_KEYS = ["RAZI_USER","RAZI_PASS","DARUPAKHSH_USER","DARUPAKHSH_PASS"];
+let scripts = {};
+let busy = false;
+let since = 0;
+
+async function api(path, options) {
+  const res = await fetch(path, options);
+  return await res.json();
+}
+
+async function refreshState() {
+  try {
+    const data = await api("/api/state?since=" + since);
+    busy = data.busy;
+    document.getElementById("status").textContent = data.busy ? ("در حال اجرا: " + data.label) : "آماده";
+    document.getElementById("btnInstall").disabled = data.busy;
+    document.querySelectorAll(".btn-run").forEach(b => b.disabled = data.busy);
+    if (data.lines && data.lines.length) {
+      const out = document.getElementById("output");
+      out.textContent += data.lines.join("\n") + "\n";
+      out.scrollTop = out.scrollHeight;
+      since = data.total;
+    }
+  } catch (e) { /* server not ready */ }
+}
+
+async function refreshScripts() {
+  scripts = await api("/api/scripts");
+  const box = document.getElementById("scripts");
+  box.innerHTML = "";
+  for (const key in scripts) {
+    const s = scripts[key];
+    const div = document.createElement("div");
+    div.className = "script";
+    div.innerHTML = `<div class="name">${s.label}</div><div class="desc">${s.desc}</div>`;
+    const btn = document.createElement("button");
+    btn.className = "btn-run";
+    btn.textContent = "اجرا";
+    btn.disabled = busy;
+    btn.onclick = () => runScript(key);
+    div.appendChild(btn);
+    box.appendChild(div);
+  }
+}
+
+async function runScript(key) {
+  if (busy) return;
+  since = 0;
+  document.getElementById("output").textContent = "";
+  const data = await api("/api/run", {method:"POST", headers:{"Content-Type":"application/json"}, body: JSON.stringify({key})});
+  if (!data.ok) alert(data.message);
+  refreshState();
+}
+
+async function installDeps() {
+  if (busy) return;
+  since = 0;
+  document.getElementById("output").textContent = "";
+  const data = await api("/api/install", {method:"POST", headers:{"Content-Type":"application/json"}, body:"{}"});
+  if (!data.ok) alert(data.message);
+  refreshState();
+}
+
+async function stopScript() {
+  const data = await api("/api/stop", {method:"POST", headers:{"Content-Type":"application/json"}, body:"{}"});
+  if (!data.ok) alert(data.message);
+  refreshState();
+}
+
+async function sendText() {
+  const box = document.getElementById("inputBox");
+  const text = box.value;
+  box.value = "";
+  const data = await api("/api/input", {method:"POST", headers:{"Content-Type":"application/json"}, body: JSON.stringify({text})});
+  if (!data.ok) alert(data.message);
+}
+
+async function sendEnter() {
+  document.getElementById("inputBox").value = "";
+  const data = await api("/api/input", {method:"POST", headers:{"Content-Type":"application/json"}, body: JSON.stringify({text:""})});
+  if (!data.ok) alert(data.message);
+}
+
+async function loadEnv() {
+  const data = await api("/api/env");
+  ENV_KEYS.forEach(k => { document.getElementById(k).value = (data.values && data.values[k]) || ""; });
+}
+
+async function saveEnv() {
+  const values = {};
+  ENV_KEYS.forEach(k => { values[k] = document.getElementById(k).value; });
+  const data = await api("/api/env", {method:"POST", headers:{"Content-Type":"application/json"}, body: JSON.stringify({values})});
+  document.getElementById("envMsg").textContent = data.ok ? "ذخیره شد." : ("خطا: " + data.message);
+}
+
+document.getElementById("inputBox").addEventListener("keydown", e => { if (e.key === "Enter") sendText(); });
+
+refreshScripts().then(loadEnv).then(refreshState);
+setInterval(refreshState, 800);
+</script>
+</body>
+</html>
